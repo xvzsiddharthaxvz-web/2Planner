@@ -39,6 +39,7 @@ dialog{max-height:85vh}
 .chart{display:flex;align-items:flex-end;gap:4px;margin-top:8px;text-align:center}.chart>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}.chart i{display:block;margin:0 auto;width:70%}.chart small{font-size:.65rem}
 [hidden]{display:none!important}#lock{max-width:340px;margin:18vh auto;padding:20px;text-align:center}
 .sw{display:flex;gap:8px;margin:0 0 12px}.sw button{width:40px;height:40px;border-radius:50%;border:2px solid var(--line)}
+.hero{position:relative;padding-top:44px}.hero .gear{position:absolute;top:8px;right:8px;margin:0;border:0;font-size:1.6rem;line-height:1;min-width:44px;min-height:44px}
 </style></head><body>
 <div id="lock" hidden></div>
 <main id="app">Loading your entries…</main>
@@ -49,10 +50,10 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const day=s=>new Date(s+'T12:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 const clock=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
-const TYPES={School:'var(--c3)',Work:'var(--c4)',Personal:'var(--c5)',Health:'var(--c2)',Other:'#8b949a',Birthday:'var(--c1)'};
+const TYPES={School:'var(--c3)',Personal:'var(--c2)',Health:'var(--c5)',Other:'var(--c4)',Birthday:'var(--c1)'};
 const F=(n,l,t='text',o)=>({n,l,t,o});
 const KINDS={
-event:['event',[F('title','Title'),F('date','Date','date'),F('time','Time','time'),F('type','Type','select',Object.keys(TYPES).slice(0,5))]],
+event:['event',[F('title','Title'),F('date','Date','date'),F('time','Time','time'),F('type','Type','select',Object.keys(TYPES).slice(0,4))]],
 check:['checklist item',[F('title','Item')]],
 goal:['goal',[F('title','Goal'),F('cat','Area','select',()=>all('area').map(a=>[a.id,a.title])),F('note','Notes'),F('pct','Progress (0–100%)','number')]],
 workout:['workout',[F('title','Workout'),F('date','Date','date'),F('min','Minutes','number')]],
@@ -65,7 +66,7 @@ bday:['birthday',[F('title','Name'),F('date','Birth date','date')]],
 area:['goal area',[F('title','Area name'),F('color','Color','color')]],
 subj:['subject',[F('title','Subject name'),F('code','Subject code'),F('teacher','Instructor'),F('color','Color','color')]],
 task:['entry',[F('title','Title'),F('date','Date','date'),F('status','Status','select',['To do','Done']),F('score','Score (e.g. 18/20)')]],
-theme:['colors',[F('mode','Background','select',['Auto','Light','Dark']),F('c1','Headings (burgundy)','color'),F('c2','Buttons (raspberry)','color'),F('c3','School events (navy)','color'),F('c4','Work events (taupe)','color'),F('c5','Personal events (green)','color')]],
+theme:['colors',[F('mode','Background','select',['Auto','Light','Dark']),F('c1','Headings and birthdays','color'),F('c2','Buttons and Personal','color'),F('c3','School events (navy)','color'),F('c4','Other events','color'),F('c5','Health events','color')]],
 box:['box style',[F('label','New title (blank keeps the current one)'),F('tfont','Title font','select',['Playfair Display','Great Vibes','Poppins','Lora','Caveat','serif','monospace']),F('size','Title size','select',[['1.15rem','Normal'],['0.9rem','Small'],['1.6rem','Large'],['2.2rem','Huge']]),F('weight','Title style','select',['Bold','Regular','Italic','Bold italic']),F('deco','Title extra','select',['None','Underline','ALL CAPS']),F('align','Title position','select',['left','center','right']),F('title','Title text color','color'),F('text','Other text color','color'),F('color','Box color','color'),F('font','Font','select',['Poppins','Playfair Display','Lora','Caveat','Great Vibes','serif','monospace'])]],
 set:['settings',[F('name','Your name'),F('water','Daily water goal (cups)','number')]]};
 const DEF={mode:'Auto',c1:'#65081F',c2:'#B00149',c3:'#001F3F',c4:'#463C32',c5:'#6BC71D'}, CATS=['Performance-based task','Written Work','Term Exams','Other Activities','Notes'];
@@ -118,6 +119,9 @@ function lock(mode){
 let away=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(localStorage.lifePin&&Date.now()-away>60000)lock()});
 const FAVS=[['Burgundy','#65081F'],['Raspberry pink','#B00149'],['Navy blue','#001F3F'],['Taupe','#463C32'],['Chartreuse','#6BC71D']];
+const PARTS={check:'Daily checklist',sched:'Today’s schedule',due:'Deadlines',up:'Upcoming',water:'Water',backup:'Backup'};
+const order=()=>[...new Set([...(S.order?.list||[]),...Object.keys(PARTS)])].filter(k=>k in PARTS);
+function migrate(){for(const v of Object.values(S))if(v.k==='event'&&v.type==='Work')v.type='Other'}
 function write(id,v){
  const saving=(v||S[id])?.k==='save';
  v?S[id]=v:delete S[id];
@@ -159,14 +163,14 @@ Home(){
  const t=iso(new Date()),set=S.settings||{},h=new Date().getHours(),goal=+set.water||0,w=S['water_'+t]?.n||0;
  const events=sort(all('event'),e=>e.date+e.time);
  const up=[...events.filter(e=>e.date>t).map(e=>[e.date,ev(e)]),...all('bday').filter(b=>next(b)>t).map(b=>[next(b),brow(b,next(b))])].sort((a,b)=>a[0].localeCompare(b[0])).slice(0,5);
- return `<div class="hero"><h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${set.name?', '+esc(set.name):''}</h1></h1><div>${day(t)}</div>${btn('edit:settings','✎ Name and water')}${btn('edit:theme','❖ Colors')}</div>`
- +remind()
- +card('Deadlines','',due().map(drow).join(''),'No school deadlines.')
- +card('✧ Today’s schedule','event',events.filter(e=>e.date===t).map(ev).join('')+bdaysOn(t).map(b=>brow(b,t)).join(''),'Nothing scheduled today.')
- +card('❀ Upcoming','',up.map(x=>x[1]).join(''),'No upcoming events.')
- +card('♢ Water','',`<p>${w}${goal?' of '+goal:''} cups today</p>${goal?`<progress max="${goal}" value="${w}"></progress>`:''}<div class="row">${btn('water:-1','− 1 cup')}${btn('water:1','+ 1 cup','pri')}</div>`)
- +card('✓ Daily checklist','check',all('check').map(c=>row(c,esc(c.title),`<input type="checkbox" aria-label="Done" data-c="${c.id}" ${c.done===t?'checked':''}>`)).join(''),'Add things you want to do each day. Checks reset daily.')
- +card('⟡ Backup','',`<p class="mute">Save a copy now and then. Entries live only on this phone.</p>${btn('backup','Save backup','pri')} ${btn('pin','Set passcode')}<p>Restore from a backup</p><input id="restore" type="file" accept=".json">`);
+ const d=new Date(), date=d.toLocaleDateString('en-US',{weekday:'long'})+' | '+d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+ const parts={check:card('✓ Daily checklist','check',all('check').map(c=>row(c,esc(c.title),`<input type="checkbox" aria-label="Done" data-c="${c.id}" ${c.done===t?'checked':''}>`)).join(''),'Add things you want to do each day. Checks reset daily.'),
+  sched:card('✧ Today’s schedule','event',events.filter(e=>e.date===t).map(ev).join('')+bdaysOn(t).map(b=>brow(b,t)).join(''),'Nothing scheduled today.'),
+  due:card('Deadlines','',due().map(drow).join(''),'No school deadlines.'),
+  up:card('❀ Upcoming','',up.map(x=>x[1]).join(''),'No upcoming events.'),
+  water:card('♢ Water','',`<p>${w}${goal?' of '+goal:''} cups today</p>${goal?`<progress max="${goal}" value="${w}"></progress>`:''}<div class="row">${btn('water:-1','− 1 cup')}${btn('water:1','+ 1 cup','pri')}</div>`),
+  backup:card('⟡ Backup','',`<p class="mute">Save a copy now and then. Entries live only on this phone.</p>${btn('backup','Save backup','pri')}<p>Restore from a backup</p><input id="restore" type="file" accept=".json">`)};
+ return `<div class="hero"><button class="gear" data-a="tab:Settings" aria-label="Settings">⚙︎</button><h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${set.name?', '+esc(set.name):''}</h1><div>${date}</div></div>`+remind()+order().map(k=>parts[k]).join('');
 },
 Planner(){
  const y=view.getFullYear(),m=view.getMonth(),month=iso(new Date(y,m,1)).slice(0,7);
@@ -190,7 +194,11 @@ School(){
  const tool=(c,t)=>`<button data-x="${c}">${t}</button>`, pick=(c,l,o)=>`<select data-s="${c}" aria-label="${l}"><option value="">${l}</option>${o.map(v=>`<option value="${v[0]}">${v[1]}</option>`).join('')}</select>`;
  return head+chips+`<section><input id="nt" aria-label="Lesson title" value="${esc(n.title)}"><label>✦ Reminder<textarea id="nr" rows="2">${esc(n.reminder)}</textarea></label><div class="tools">${tool('bold','<b>B</b>')+tool('italic','<i>I</i>')+tool('underline','<u>U</u>')+tool('strikeThrough','<s>S</s>')+tool('insertUnorderedList','• List')+tool('insertOrderedList','1. List')+tool('justifyLeft','Left')+tool('justifyCenter','Center')+tool('justifyRight','Right')}${pick('formatBlock','Style',[['h2','Title'],['h3','Heading'],['div','Normal']])}${pick('fontName','Font',['Poppins','Playfair Display','Lora','Caveat','Great Vibes','serif','monospace'].map(f=>[f,f]))}${pick('fontSize','Size',[[2,'Small'],[3,'Normal'],[5,'Large'],[6,'Huge']])}${FAVS.map(([n,c])=>`<button data-x="foreColor" data-v="${c}" aria-label="${n} text" style="background:${c};height:40px"></button>`).join('')}<label>Text<input type="color" data-s="foreColor" value="#B00149"></label><label>Highlight<input type="color" data-s="hiliteColor" value="#fff3a3"></label></div><div id="ed" contenteditable="true" aria-label="Lesson notes">${clean(n.body)}</div><p>${btn('del:'+n.id,'✕')} <small>Saves as you type.</small></p></section>`;
 },
-Goals:()=>'<h1>Goals</h1>'+btn('add:area','+ Add area','pri')+all('area').map(a=>`<section style="border-top:6px solid ${esc(a.color)}"><div class="head"><h2>${esc(a.title)}</h2><span>${btn('add:goal:'+a.id,'+ Goal','pri')} ${btn('edit:'+a.id,'Edit')} ${btn('del:'+a.id,'✕')}</span></div>${all('goal').filter(g=>g.cat===a.id).map(g=>{const p=Math.min(100,+g.pct||0);return row(g,`${esc(g.title)} <small>${p}%</small><progress max="100" value="${p}" style="accent-color:${esc(a.color)}"></progress><small>${esc(g.note)}</small>`)}).join('')}</section>`).join(''),
+Settings:()=>btn('tab:Home','‹ Home')+'<h1>Settings</h1>'
+ +card('Name and water','',`<p>${esc(S.settings?.name)||'No name yet'} · ${esc(S.settings?.water)||'no'} cup goal</p>${btn('edit:settings','Edit','pri')}`)
+ +card('App colors','',btn('edit:theme','Change colors','pri'))
+ +card('Passcode','',btn('pin',localStorage.lifePin?'Change passcode':'Set passcode','pri'))
+ +card('Home order','',order().map((k,i)=>`<div class="row"><div>${PARTS[k]}</div><button data-a="move:${i}:-1" aria-label="Move ${PARTS[k]} up">↑</button><button data-a="move:${i}:1" aria-label="Move ${PARTS[k]} down">↓</button></div>`).join('')),
 Health(){
  const hrs=s=>{const m=t=>+t.slice(0,2)*60+ +t.slice(3);const d=(m(s.wake)-m(s.bed)+1440)%1440;return Math.floor(d/60)+' h '+d%60+' min'};
  const list=(k,f)=>newest(k).slice(0,14).map(x=>row(x,f(x)+`<br><small>${day(x.date)}</small>`)).join('');
@@ -275,7 +283,7 @@ document.addEventListener('click',e=>{
 });
 function render(){theme();
  $('app').innerHTML=(err?`<p role="alert">${err}</p>`:'')+PAGES[tab]();
- $('nav').innerHTML=Object.keys(PAGES).map(p=>btn('tab:'+p,p,p===tab?'on':'')).join('');decorate();
+ $('nav').innerHTML=Object.keys(PAGES).filter(p=>p!=='Settings').map(p=>btn('tab:'+p,p,p===tab?'on':'')).join('');decorate();
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
@@ -286,6 +294,7 @@ document.addEventListener('click',e=>{
  if(a==='cat')cat=+x;
  if(a==='lesson')lesson=x;
  if(a==='newlesson'){lesson='note_'+Date.now().toString(36);return write(lesson,{k:'note',subj,title:'Lesson '+(all('note').filter(n=>n.subj===subj).length+1),body:'',reminder:''})}
+ if(a==='move'){const l=order(),i=+x,n=i+ +y;if(n>=0&&n<l.length){[l[i],l[n]]=[l[n],l[i]];write('order',{k:'order',list:l})}return}
  if(a==='tab'){subj='';tab=x;scrollTo(0,0)}
  if(a==='day')sel=x;
  if(a==='mon'){view=new Date(view.getFullYear(),view.getMonth()+ +x,1);sel=iso(view)}
@@ -302,6 +311,7 @@ if(!S.seeded&&!err){
  [['School',DEF.c3],['Work',DEF.c4],['Personal',DEF.c2]].forEach(([title,color])=>S[title]={k:'area',title,color});
  S.seeded={k:'seeded'};local();
 }
+migrate();if(!err)local();
 render();
 if(localStorage.lifePin)lock();
 navigator.storage?.persist?.();
@@ -314,8 +324,8 @@ async function backup(){
 document.addEventListener('change',async e=>{
  if(e.target.id!=='restore'||!e.target.files[0])return;
  try{const d=JSON.parse(await e.target.files[0].text());
-  if(!Object.entries(d).every(([id,v])=>/^[\w-]+$/.test(id)&&(v.k in KINDS||['water','note','seeded','jrnl','log'].includes(v.k))))throw 0;
-  if(confirm('Replace everything here with this backup?')){S=d;local();render()}
+  if(!Object.entries(d).every(([id,v])=>/^[\w-]+$/.test(id)&&(v.k in KINDS||['water','note','seeded','jrnl','log','order'].includes(v.k))))throw 0;
+  if(confirm('Replace everything here with this backup?')){S=d;migrate();local();render()}
  }catch(x){alert('That file is not a dashboard backup.')}
 });
 </script></body></html>
