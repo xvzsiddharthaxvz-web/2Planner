@@ -25,11 +25,17 @@ nav button{flex:1;border:0;padding:6px 0;font-size:.7rem}nav .on{background:var(
 progress{width:100%;accent-color:var(--acc)}
 dialog{width:min(92vw,420px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px}
 .hero{text-align:center;padding:20px 10px;border-radius:22px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff}
-.hero h1{font:2.7rem/1.2 "Great Vibes",cursive;color:#fff}.hero button{border-color:#fff8;margin:8px 3px 0}
+.hero h1{font:2.7rem/1.2 "Great Vibes",cursive;color:var(--head,#fff)}.hero button{border-color:#fff8;margin:8px 3px 0}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.chips button{white-space:nowrap}
 .tools{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.tools>*{width:auto;min-width:40px;margin:0;padding:6px}.tools input{width:44px;height:40px}
 #ed{min-height:260px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);overflow-wrap:anywhere}
 input[type=color]{height:44px;padding:3px}textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px}
+:root:not([data-theme=dark]){--bg:#f5efe9;--card:#fffdfb}
+section{border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 2px 8px #0000000d;cursor:pointer}
+.hero{background:var(--c1);border-radius:14px}
+nav{background:var(--c1);border:0}nav button{color:#fff}nav .on{background:#f6dbe5;color:#3a0512}
+.pen{display:block;margin:8px 0 0 auto;border:0;min-height:32px;padding:2px 6px;font-size:.8rem;opacity:.7}
+dialog{max-height:85vh}
 </style></head><body>
 <main id="app">Loading your entries…</main>
 <nav id="nav"></nav>
@@ -56,6 +62,7 @@ area:['goal area',[F('title','Area name'),F('color','Color','color')]],
 subj:['subject',[F('title','Subject name'),F('code','Subject code'),F('teacher','Instructor'),F('color','Color','color')]],
 task:['entry',[F('title','Title'),F('date','Date','date'),F('status','Status','select',['To do','Done']),F('score','Score (e.g. 18/20)')]],
 theme:['colors',[F('mode','Background','select',['Auto','Light','Dark']),F('c1','Headings (burgundy)','color'),F('c2','Buttons (raspberry)','color'),F('c3','School events (navy)','color'),F('c4','Work events (taupe)','color'),F('c5','Personal events (green)','color')]],
+box:['box style',[F('label','New title (blank keeps the current one)'),F('tfont','Title font','select',['Playfair Display','Great Vibes','Poppins','Lora','Caveat','serif','monospace']),F('size','Title size','select',[['1.15rem','Normal'],['0.9rem','Small'],['1.6rem','Large'],['2.2rem','Huge']]),F('weight','Title style','select',['Bold','Regular','Italic','Bold italic']),F('deco','Title extra','select',['None','Underline','ALL CAPS']),F('align','Title position','select',['left','center','right']),F('title','Title text color','color'),F('text','Other text color','color'),F('color','Box color','color'),F('font','Font','select',['Poppins','Playfair Display','Lora','Caveat','Great Vibes','serif','monospace'])]],
 set:['settings',[F('name','Your name'),F('water','Daily water goal (cups)','number')]]};
 const DEF={mode:'Auto',c1:'#65081F',c2:'#B00149',c3:'#001F3F',c4:'#463C32',c5:'#6BC71D'}, CATS=['Performance-based task','Written Work','Term Exams','Other Activities','Notes'];
 let subj='',cat=0,lesson='',range,S={},tab='Home',sel=iso(new Date()),view=new Date(),path,db,queue={},err='';
@@ -74,9 +81,10 @@ function edit(k,id,preset){
  $('no').onclick=()=>$('dlg').close();
  $('ok').onclick=()=>{
   const o={k};fields.forEach(f=>o[f.n]=$('f_'+f.n).value.trim());if(k==='task'){o.subj=v.subj;o.cat=v.cat}
-  if(fields.some(f=>!o[f.n]&&!['time','name','water','pct','note','code','teacher','score'].includes(f.n))){$('msg').textContent='Fill in the empty fields.';return}
+  if(fields.some(f=>!o[f.n]&&!['label','time','name','water','pct','note','code','teacher','score'].includes(f.n))){$('msg').textContent='Fill in the empty fields.';return}
   if(k==='check')o.done=v.done||'';
   $('dlg').close();write(id||k+'_'+Date.now().toString(36),o)};
+ if(k==='box'&&S[id]){$('no').insertAdjacentHTML('afterend','<button id="std">Use default</button>');$('std').onclick=()=>{$('dlg').close();write(id,null)}}
  $('dlg').showModal();
 }
 const btn=(a,t,c='')=>`<button class="${c}" data-a="${a}">${t}</button>`;
@@ -94,7 +102,7 @@ Home(){
  const t=iso(new Date()),set=S.settings||{},h=new Date().getHours(),goal=+set.water||0,w=S['water_'+t]?.n||0;
  const events=sort(all('event'),e=>e.date+e.time);
  const up=[...events.filter(e=>e.date>t).map(e=>[e.date,ev(e)]),...all('bday').filter(b=>next(b)>t).map(b=>[next(b),brow(b,next(b))])].sort((a,b)=>a[0].localeCompare(b[0])).slice(0,5);
- return `<div class="hero">✦ ❀ ✦<h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${set.name?', '+esc(set.name):''}</h1></h1><div>♡ ${day(t)} ♡</div>${btn('edit:settings','✎ Name and water')}${btn('edit:theme','❖ Colors')}</div>`
+ return `<div class="hero"><h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${set.name?', '+esc(set.name):''}</h1></h1><div>${day(t)}</div>${btn('edit:settings','✎ Name and water')}${btn('edit:theme','❖ Colors')}</div>`
  +card('✧ Today’s schedule','event',events.filter(e=>e.date===t).map(ev).join('')+bdaysOn(t).map(b=>brow(b,t)).join(''),'Nothing scheduled today.')
  +card('❀ Upcoming','',up.map(x=>x[1]).join(''),'No upcoming events.')
  +card('♢ Water','',`<p>${w}${goal?' of '+goal:''} cups today</p>${goal?`<progress max="${goal}" value="${w}"></progress>`:''}<div class="row">${btn('water:-1','− 1 cup')}${btn('water:1','+ 1 cup','pri')}</div>`)
@@ -106,7 +114,7 @@ Planner(){
  let g='SMTWTFS'.split('').map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat(new Date(y,m,1).getDay());
  for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const d=month+'-'+String(i).padStart(2,'0');
   g+=btn('day:'+d,i+'<br>'+all('event').filter(e=>e.date===d).slice(0,3).map(e=>dot(e.type)).join('')+(bdaysOn(d).length?dot('Birthday'):''),d===sel?'sel':'')}
- return `<section><div class="head">${btn('mon:-1','‹')}<h2>${view.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2>${btn('mon:1','›')}</div><div class="cal">${g}</div><p>${Object.keys(TYPES).map(t=>dot(t)+' <small>'+t+'</small>').join(' ')}</p></section>`
+ return `<section data-key="Calendar"><div class="head">${btn('mon:-1','‹')}<h2>${view.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2>${btn('mon:1','›')}</div><div class="cal">${g}</div><p>${Object.keys(TYPES).map(t=>dot(t)+' <small>'+t+'</small>').join(' ')}</p></section>`
  +card(day(sel),'event',sort(all('event').filter(e=>e.date===sel),e=>e.time).map(ev).join('')+bdaysOn(sel).map(b=>brow(b,sel)).join(''),'Nothing on this day.')
  +card('All events this month','',sort(all('event').filter(e=>e.date.startsWith(month)),e=>e.date+e.time).map(ev).join(''),'No events this month.')
  +card('Birthdays','bday',sort(all('bday'),next).map(b=>brow(b,next(b))).join(''),'No birthdays yet.');
@@ -159,9 +167,47 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b)
 document.addEventListener('input',e=>{if(['ed','nt','nr'].includes(e.target.id))note()});
 document.addEventListener('change',e=>{const c=e.target.dataset.s;if(c&&e.target.value)format(c,e.target.value)});
 document.addEventListener('paste',e=>{if(e.target.closest?.('#ed')){e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}});
+function lum(c){const n=parseInt(c.slice(1),16);return (n>>16)*.3+(n>>8&255)*.59+(n&255)*.11}
+function decorate(){
+ $('app').querySelectorAll('section,.hero').forEach((s,i)=>{
+  const h2=s.querySelector('h2,h1'),name=(s.matches('.hero')?'Greeting':s.dataset.key)||(h2&&(tab==='Planner'&&i===1?'Selected day':h2.textContent));
+  if(!name)return;
+  s.dataset.key=name;s.dataset.box='box_'+(tab+'_'+subj+'_'+name).replace(/[^A-Za-z0-9]+/g,'_');
+  const st=S[s.dataset.box];
+  if(st){const auto=lum(st.color)>140?'#1d1518':'#ffffff',ink=st.text||auto,font=`"${st.font}",sans-serif`;
+   for(const [k,v] of Object.entries({'--card':st.color,'--ink':ink,'--mute':ink,'--head':st.title||ink,'--line':ink+'33','--bg':st.color}))s.style.setProperty(k,v);
+   s.style.background=st.color;s.style.color=ink;s.style.fontFamily=font;if(h2)h2.style.fontFamily=font}
+  if(st&&h2){
+   if(st.label)h2.textContent=/^(Calendar|Selected day)$/.test(name)?st.label+' · '+h2.textContent:st.label;
+   if(st.tfont)Object.assign(h2.style,{fontFamily:`"${st.tfont}",serif`,fontSize:st.size,fontWeight:/Bold/.test(st.weight)?'700':'400',fontStyle:/talic/.test(st.weight)?'italic':'normal',textDecoration:st.deco==='Underline'?'underline':'none',textTransform:st.deco==='ALL CAPS'?'uppercase':'none',textAlign:st.align,flex:'1'});
+  }
+  s.insertAdjacentHTML('beforeend','<button class="pen">✎ Edit box</button>');
+ });
+}
+function overview(s){
+ const t=iso(new Date()),name=s.dataset.key;let body;
+ if(/Greeting|schedule|Upcoming|Calendar/.test(name)){
+  const list=[...all('event').map(e=>[e.date,e.time,e.title,e.type]),...all('bday').map(b=>[next(b),'',b.title+'’s birthday','Birthday'])].filter(x=>x[0]>=t).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));
+  let last='';body='<h2>Schedule overview</h2>'+(list.map(x=>(x[0]!==last?`<p><b>${day(last=x[0])}</b></p>`:'')+`<div>${dot(x[3])} ${clock(x[1])} ${esc(x[2])}</div>`).join('')||'<p>Nothing coming up.</p>');
+ }else{
+  const c=s.cloneNode(true);c.querySelectorAll('button,input,label,select').forEach(x=>x.remove());
+  body=(c.querySelector('h2')?'':`<h2>${esc(name)}</h2>`)+c.innerHTML;
+ }
+ $('dlg').innerHTML=body+'<p><button id="no">Close</button></p>';$('no').onclick=()=>$('dlg').close();$('dlg').showModal();
+}
+document.addEventListener('click',e=>{
+ const s=e.target.closest('#app [data-box]');if(!s)return;
+ if(e.target.closest('.pen')){
+  const id=s.dataset.box,hero=s.matches('.hero'),dark=document.documentElement.dataset.theme==='dark',c1=(S.theme||DEF).c1;
+  const pre={k:'box',font:'Poppins',label:'',tfont:hero?'Great Vibes':'Playfair Display',size:hero?'2.2rem':'1.15rem',weight:hero?'Regular':'Bold',deco:'None',align:hero?'center':'left',color:hero?c1:dark?'#211a1e':'#fffdfb',title:hero||dark?'#ffffff':c1,text:hero||dark?'#ffffff':'#241c1e'};
+  if(S[id])S[id]={...pre,...S[id]};
+  return edit('box',id,pre);
+ }
+ if(!e.target.closest('button,input,label,select,textarea'))overview(s);
+});
 function render(){theme();
  $('app').innerHTML=(err?`<p role="alert">${err}</p>`:'')+PAGES[tab]();
- $('nav').innerHTML=Object.keys(PAGES).map(p=>btn('tab:'+p,p,p===tab?'on':'')).join('');
+ $('nav').innerHTML=Object.keys(PAGES).map(p=>btn('tab:'+p,p,p===tab?'on':'')).join('');decorate();
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
