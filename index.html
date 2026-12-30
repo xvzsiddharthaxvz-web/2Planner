@@ -75,13 +75,16 @@ function chart(cols,key){
  const max=Math.max(1,...cols.map(c=>c[1].reduce((a,p)=>a+p[0],0)));
  return `<div class="chart">${cols.map(([label,parts,text])=>`<div><small>${text||''}</small>${parts.map(([v,c])=>`<i style="height:${v/max*90}px;background:${c}"></i>`).join('')}<small>${label}</small></div>`).join('')}</div>`+(key?`<p>${key.map(([t,c])=>`<span class="dot" style="background:${c}"></span> <small>${t}</small>`).join(' ')}</p>`:'');
 }
+const MOODS=['Happy','Grateful','Calm','Okay','Tired','Stressed','Sad','Other'];
 function journal(){
  const j=S['jrnl_'+sel]||{}, past=all('jrnl').filter(x=>x.date.slice(5)===sel.slice(5)&&x.date!==sel).sort((a,b)=>b.date.localeCompare(a.date));
- return `<section data-key="Journal"><h2>Journal</h2><small>${day(sel)}</small><label>I felt<select id="jm">${['','Happy','Grateful','Calm','Okay','Tired','Stressed','Sad'].map(m=>`<option ${j.mood===m?'selected':''}>${m}</option>`).join('')}</select></label><textarea id="jt" rows="6" placeholder="How was your day?">${esc(j.text)}</textarea><small>Saves as you type.</small>${past.length?'<p><b>This date in other years</b></p>'+past.map(x=>`<p style="white-space:pre-wrap"><b>${x.date.slice(0,4)}</b> ${esc(x.mood)}<br>${esc(x.text)}</p>`).join(''):''}</section>`;
+ const pick=!j.mood?'':MOODS.includes(j.mood)?j.mood:'Other';
+ return `<section data-key="Journal"><h2>Journal</h2><small>${day(sel)}</small><select id="jm" aria-label="Feeling"><option value="">I felt…</option>${MOODS.map(m=>`<option ${pick===m?'selected':''}>${m}</option>`).join('')}</select><input id="jo" aria-label="Your own feeling" placeholder="Type how you felt" value="${pick==='Other'&&j.mood!=='Other'?esc(j.mood):''}" ${pick==='Other'?'':'hidden'}><textarea id="jt" rows="6" placeholder="How was your day?">${esc(j.text)}</textarea><small>Saves as you type.</small>${past.length?'<p><b>This date in other years</b></p>'+past.map(x=>`<p style="white-space:pre-wrap"><b>${x.date.slice(0,4)}</b> ${esc(x.mood)}<br>${esc(x.text)}</p>`).join(''):''}</section>`;
 }
 ['input','change'].forEach(t=>document.addEventListener(t,e=>{
- if(e.target.id!=='jt'&&e.target.id!=='jm')return;
- const mood=$('jm').value,text=$('jt').value,id='jrnl_'+sel;
+ if(!['jt','jm','jo'].includes(e.target.id))return;
+ $('jo').hidden=$('jm').value!=='Other';
+ const mood=$('jm').value==='Other'?$('jo').value.trim()||'Other':$('jm').value,text=$('jt').value,id='jrnl_'+sel;
  mood||text?S[id]={k:'jrnl',date:sel,mood,text}:delete S[id];local();
 }));
 function write(id,v){
