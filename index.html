@@ -37,7 +37,9 @@ nav{background:var(--c1);border:0}nav button{color:#fff}nav .on{background:#f6db
 .pen{display:block;margin:8px 0 0 auto;border:0;min-height:32px;padding:2px 6px;font-size:.8rem;opacity:.7}
 dialog{max-height:85vh}
 .chart{display:flex;align-items:flex-end;gap:4px;margin-top:8px;text-align:center}.chart>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}.chart i{display:block;margin:0 auto;width:70%}.chart small{font-size:.65rem}
+[hidden]{display:none!important}#lock{max-width:340px;margin:18vh auto;padding:20px;text-align:center}
 </style></head><body>
+<div id="lock" hidden></div>
 <main id="app">Loading your entries…</main>
 <nav id="nav"></nav>
 <dialog id="dlg"></dialog>
@@ -87,6 +89,33 @@ function journal(){
  const mood=$('jm').value==='Other'?$('jo').value.trim()||'Other':$('jm').value,text=$('jt').value,id='jrnl_'+sel;
  mood||text?S[id]={k:'jrnl',date:sel,mood,text}:delete S[id];local();
 }));
+const due=()=>sort(all('task').filter(x=>x.status!=='Done'),x=>x.date);
+const drow=x=>row(x,`${dot('School')} ${esc(x.title)}<br><small>${esc(S[x.subj]?.title)} · ${x.date<iso(new Date())?'Overdue, ':''}${day(x.date)}</small>`);
+function remind(){
+ if(!localStorage.lifeBackup)localStorage.lifeBackup=Date.now();
+ return Date.now()-localStorage.lifeBackup>6048e5?`<p role="alert"><b>It’s been over a week since your last backup.</b> ${btn('backup','Back up now','pri')}</p>`:'';
+}
+async function hash(s){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].join('.')}
+function lock(mode){
+ const show=on=>{$('lock').hidden=!on;$('app').hidden=$('nav').hidden=on};
+ if($('dlg').open)$('dlg').close();
+ const inp=(id,l)=>`<input id="${id}" type="password" placeholder="${l}" aria-label="${l}">`;
+ $('lock').innerHTML=mode==='set'?`<h2>Passcode</h2>${localStorage.lifePin?inp('old','Current passcode'):''}${inp('p1','New passcode (blank turns it off)')}${inp('p2','Recovery word, in case you forget')}<p id="lm" role="alert"></p><button id="lc">Cancel</button> <button class="pri" id="lk">Save</button>`
+  :`<h2>Locked</h2>${inp('p1','Passcode or recovery word')}<p id="lm" role="alert"></p><button class="pri" id="lk">Unlock</button>`;
+ show(true);
+ if($('lc'))$('lc').onclick=()=>show(false);
+ $('lk').onclick=async()=>{
+  const saved=JSON.parse(localStorage.lifePin||'null'),a=$('p1').value;
+  if(mode==='set'){
+   if(saved&&await hash($('old').value)!==saved[0]){$('lm').textContent='Current passcode is wrong.';return}
+   if(!a)localStorage.removeItem('lifePin');
+   else{const w=$('p2').value.trim().toLowerCase();if(!w){$('lm').textContent='Add a recovery word.';return}localStorage.lifePin=JSON.stringify([await hash(a),await hash(w)])}
+  }else if(await hash(a)!==saved[0]&&await hash(a.trim().toLowerCase())!==saved[1]){$('lm').textContent='That doesn’t match.';return}
+  show(false);
+ };
+}
+let away=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(localStorage.lifePin&&Date.now()-away>60000)lock()});
 function write(id,v){
  const saving=(v||S[id])?.k==='save';
  v?S[id]=v:delete S[id];
@@ -124,20 +153,22 @@ Home(){
  const events=sort(all('event'),e=>e.date+e.time);
  const up=[...events.filter(e=>e.date>t).map(e=>[e.date,ev(e)]),...all('bday').filter(b=>next(b)>t).map(b=>[next(b),brow(b,next(b))])].sort((a,b)=>a[0].localeCompare(b[0])).slice(0,5);
  return `<div class="hero"><h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${set.name?', '+esc(set.name):''}</h1></h1><div>${day(t)}</div>${btn('edit:settings','✎ Name and water')}${btn('edit:theme','❖ Colors')}</div>`
+ +remind()
+ +card('Deadlines','',due().map(drow).join(''),'No school deadlines.')
  +card('✧ Today’s schedule','event',events.filter(e=>e.date===t).map(ev).join('')+bdaysOn(t).map(b=>brow(b,t)).join(''),'Nothing scheduled today.')
  +card('❀ Upcoming','',up.map(x=>x[1]).join(''),'No upcoming events.')
  +card('♢ Water','',`<p>${w}${goal?' of '+goal:''} cups today</p>${goal?`<progress max="${goal}" value="${w}"></progress>`:''}<div class="row">${btn('water:-1','− 1 cup')}${btn('water:1','+ 1 cup','pri')}</div>`)
  +card('✓ Daily checklist','check',all('check').map(c=>row(c,esc(c.title),`<input type="checkbox" aria-label="Done" data-c="${c.id}" ${c.done===t?'checked':''}>`)).join(''),'Add things you want to do each day. Checks reset daily.')
- +card('⟡ Backup','',`<p class="mute">Save a copy now and then. Entries live only on this phone.</p>${btn('backup','Save backup','pri')}<p>Restore from a backup</p><input id="restore" type="file" accept=".json">`);
+ +card('⟡ Backup','',`<p class="mute">Save a copy now and then. Entries live only on this phone.</p>${btn('backup','Save backup','pri')} ${btn('pin','Set passcode')}<p>Restore from a backup</p><input id="restore" type="file" accept=".json">`);
 },
 Planner(){
  const y=view.getFullYear(),m=view.getMonth(),month=iso(new Date(y,m,1)).slice(0,7);
  let g='SMTWTFS'.split('').map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat(new Date(y,m,1).getDay());
  for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const d=month+'-'+String(i).padStart(2,'0');
-  g+=btn('day:'+d,i+'<br>'+all('event').filter(e=>e.date===d).slice(0,3).map(e=>dot(e.type)).join('')+(bdaysOn(d).length?dot('Birthday'):''),d===sel?'sel':'')}
+  g+=btn('day:'+d,i+'<br>'+all('event').filter(e=>e.date===d).slice(0,3).map(e=>dot(e.type)).join('')+(bdaysOn(d).length?dot('Birthday'):'')+(due().some(x=>x.date===d)?dot('School'):''),d===sel?'sel':'')}
  return `<section data-key="Calendar"><div class="head">${btn('mon:-1','‹')}<h2>${view.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2>${btn('mon:1','›')}</div><div class="cal">${g}</div><p>${Object.keys(TYPES).map(t=>dot(t)+' <small>'+t+'</small>').join(' ')}</p></section>`
  +journal()
- +card(day(sel),'event',sort(all('event').filter(e=>e.date===sel),e=>e.time).map(ev).join('')+bdaysOn(sel).map(b=>brow(b,sel)).join(''),'Nothing on this day.')
+ +card(day(sel),'event',sort(all('event').filter(e=>e.date===sel),e=>e.time).map(ev).join('')+bdaysOn(sel).map(b=>brow(b,sel)).join('')+due().filter(x=>x.date===sel).map(drow).join(''),'Nothing on this day.')
  +card('All events this month','',sort(all('event').filter(e=>e.date.startsWith(month)),e=>e.date+e.time).map(ev).join(''),'No events this month.')
  +card('Birthdays','bday',sort(all('bday'),next).map(b=>brow(b,next(b))).join(''),'No birthdays yet.');
 },
@@ -217,7 +248,7 @@ function decorate(){
 function overview(s){
  const t=iso(new Date()),name=s.dataset.key;let body;
  if(/Greeting|schedule|Upcoming|Calendar/.test(name)){
-  const list=[...all('event').map(e=>[e.date,e.time,e.title,e.type]),...all('bday').map(b=>[next(b),'',b.title+'’s birthday','Birthday'])].filter(x=>x[0]>=t).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));
+  const list=[...all('event').map(e=>[e.date,e.time,e.title,e.type]),...all('bday').map(b=>[next(b),'',b.title+'’s birthday','Birthday']),...due().map(x=>[x.date,'',x.title+' (due)','School'])].filter(x=>x[0]>=t).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));
   let last='';body='<h2>Schedule overview</h2>'+(list.map(x=>(x[0]!==last?`<p><b>${day(last=x[0])}</b></p>`:'')+`<div>${dot(x[3])} ${clock(x[1])} ${esc(x[2])}</div>`).join('')||'<p>Nothing coming up.</p>');
  }else{
   const c=s.cloneNode(true);c.querySelectorAll('button,input,label,select').forEach(x=>x.remove());
@@ -243,6 +274,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
  const [a,x,y]=b.dataset.a.split(':');
  if(a==='backup')return backup();
+ if(a==='pin')return lock('set');
  if(a==='open'){subj=x;cat=0;lesson=''}
  if(a==='cat')cat=+x;
  if(a==='lesson')lesson=x;
@@ -264,12 +296,13 @@ if(!S.seeded&&!err){
  S.seeded={k:'seeded'};local();
 }
 render();
+if(localStorage.lifePin)lock();
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 async function backup(){
  const f=new File([JSON.stringify(S)],'dashboard-backup-'+iso(new Date())+'.json',{type:'application/json'});
- if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
- const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();
+ if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});localStorage.lifeBackup=Date.now();render()}catch(e){}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();localStorage.lifeBackup=Date.now();render();
 }
 document.addEventListener('change',async e=>{
  if(e.target.id!=='restore'||!e.target.files[0])return;
