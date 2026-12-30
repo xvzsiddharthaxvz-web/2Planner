@@ -1,0 +1,1 @@
+{"name": "Life dashboard", "short_name": "Dashboard", "start_url": "./", "display": "standalone", "background_color": "#f3f5f6", "theme_color": "#1f6f78", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
