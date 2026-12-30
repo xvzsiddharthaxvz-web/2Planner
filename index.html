@@ -38,6 +38,7 @@ nav{background:var(--c1);border:0}nav button{color:#fff}nav .on{background:#f6db
 dialog{max-height:85vh}
 .chart{display:flex;align-items:flex-end;gap:4px;margin-top:8px;text-align:center}.chart>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}.chart i{display:block;margin:0 auto;width:70%}.chart small{font-size:.65rem}
 [hidden]{display:none!important}#lock{max-width:340px;margin:18vh auto;padding:20px;text-align:center}
+.sw{display:flex;gap:8px;margin:0 0 12px}.sw button{width:40px;height:40px;border-radius:50%;border:2px solid var(--line)}
 </style></head><body>
 <div id="lock" hidden></div>
 <main id="app">Loading your entries…</main>
@@ -116,6 +117,7 @@ function lock(mode){
 }
 let away=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(localStorage.lifePin&&Date.now()-away>60000)lock()});
+const FAVS=[['Burgundy','#65081F'],['Raspberry pink','#B00149'],['Navy blue','#001F3F'],['Taupe','#463C32'],['Chartreuse','#6BC71D']];
 function write(id,v){
  const saving=(v||S[id])?.k==='save';
  v?S[id]=v:delete S[id];
@@ -129,6 +131,11 @@ function edit(k,id,preset){
  const [label,fields]=KINDS[k], v=S[id]||{date:iso(new Date()),color:DEF.c2,...(k==='theme'?DEF:{}),...preset};
  $('dlg').innerHTML=`<h2>${S[id]?'Edit':'Add'} ${label}</h2>`+fields.map(f=>`<label>${f.l}`+(f.t==='select'?`<select id="f_${f.n}">${(typeof f.o==='function'?f.o():f.o).map(o=>{const [val,text]=[].concat(o,o);return `<option value="${esc(val)}" ${v[f.n]===val?'selected':''}>${esc(text)}</option>`}).join('')}</select>`:`<input id="f_${f.n}" type="${f.t}" ${f.t==='number'?'min="0" step="any" inputmode="decimal"':''} value="${esc(v[f.n])}">`)+'</label>').join('')+'<p id="msg" role="alert"></p><div class="head"><button id="no">Cancel</button><button class="pri" id="ok">Save</button></div>';
  $('no').onclick=()=>$('dlg').close();
+ fields.filter(f=>f.t==='color').forEach(f=>{
+  const input=$('f_'+f.n);
+  input.parentNode.insertAdjacentHTML('afterend','<div class="sw">'+FAVS.map(([n,c])=>`<button aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')+'</div>');
+  [...input.parentNode.nextElementSibling.children].forEach((b,i)=>b.onclick=()=>input.value=FAVS[i][1].toLowerCase());
+ });
  $('ok').onclick=()=>{
   const o={k};fields.forEach(f=>o[f.n]=$('f_'+f.n).value.trim());if(k==='task'){o.subj=v.subj;o.cat=v.cat}
   if(fields.some(f=>!o[f.n]&&!['label','time','name','water','pct','note','code','teacher','score'].includes(f.n))){$('msg').textContent='Fill in the empty fields.';return}
@@ -181,7 +188,7 @@ School(){
  const chips=`<div class="chips">${notes.map(x=>btn('lesson:'+x.id,esc(x.title),x.id===lesson?'pri':'')).join('')}${btn('newlesson','+ Lesson')}</div>`;
  if(!n)return head+chips;
  const tool=(c,t)=>`<button data-x="${c}">${t}</button>`, pick=(c,l,o)=>`<select data-s="${c}" aria-label="${l}"><option value="">${l}</option>${o.map(v=>`<option value="${v[0]}">${v[1]}</option>`).join('')}</select>`;
- return head+chips+`<section><input id="nt" aria-label="Lesson title" value="${esc(n.title)}"><label>✦ Reminder<textarea id="nr" rows="2">${esc(n.reminder)}</textarea></label><div class="tools">${tool('bold','<b>B</b>')+tool('italic','<i>I</i>')+tool('underline','<u>U</u>')+tool('strikeThrough','<s>S</s>')+tool('insertUnorderedList','• List')+tool('insertOrderedList','1. List')+tool('justifyLeft','Left')+tool('justifyCenter','Center')+tool('justifyRight','Right')}${pick('formatBlock','Style',[['h2','Title'],['h3','Heading'],['div','Normal']])}${pick('fontName','Font',['Poppins','Playfair Display','Lora','Caveat','Great Vibes','serif','monospace'].map(f=>[f,f]))}${pick('fontSize','Size',[[2,'Small'],[3,'Normal'],[5,'Large'],[6,'Huge']])}<label>Text<input type="color" data-s="foreColor" value="#B00149"></label><label>Highlight<input type="color" data-s="hiliteColor" value="#fff3a3"></label></div><div id="ed" contenteditable="true" aria-label="Lesson notes">${clean(n.body)}</div><p>${btn('del:'+n.id,'✕')} <small>Saves as you type.</small></p></section>`;
+ return head+chips+`<section><input id="nt" aria-label="Lesson title" value="${esc(n.title)}"><label>✦ Reminder<textarea id="nr" rows="2">${esc(n.reminder)}</textarea></label><div class="tools">${tool('bold','<b>B</b>')+tool('italic','<i>I</i>')+tool('underline','<u>U</u>')+tool('strikeThrough','<s>S</s>')+tool('insertUnorderedList','• List')+tool('insertOrderedList','1. List')+tool('justifyLeft','Left')+tool('justifyCenter','Center')+tool('justifyRight','Right')}${pick('formatBlock','Style',[['h2','Title'],['h3','Heading'],['div','Normal']])}${pick('fontName','Font',['Poppins','Playfair Display','Lora','Caveat','Great Vibes','serif','monospace'].map(f=>[f,f]))}${pick('fontSize','Size',[[2,'Small'],[3,'Normal'],[5,'Large'],[6,'Huge']])}${FAVS.map(([n,c])=>`<button data-x="foreColor" data-v="${c}" aria-label="${n} text" style="background:${c};height:40px"></button>`).join('')}<label>Text<input type="color" data-s="foreColor" value="#B00149"></label><label>Highlight<input type="color" data-s="hiliteColor" value="#fff3a3"></label></div><div id="ed" contenteditable="true" aria-label="Lesson notes">${clean(n.body)}</div><p>${btn('del:'+n.id,'✕')} <small>Saves as you type.</small></p></section>`;
 },
 Goals:()=>'<h1>Goals</h1>'+btn('add:area','+ Add area','pri')+all('area').map(a=>`<section style="border-top:6px solid ${esc(a.color)}"><div class="head"><h2>${esc(a.title)}</h2><span>${btn('add:goal:'+a.id,'+ Goal','pri')} ${btn('edit:'+a.id,'Edit')} ${btn('del:'+a.id,'✕')}</span></div>${all('goal').filter(g=>g.cat===a.id).map(g=>{const p=Math.min(100,+g.pct||0);return row(g,`${esc(g.title)} <small>${p}%</small><progress max="100" value="${p}" style="accent-color:${esc(a.color)}"></progress><small>${esc(g.note)}</small>`)}).join('')}</section>`).join(''),
 Health(){
@@ -224,7 +231,7 @@ function note(){if($('ed')&&S[lesson]){Object.assign(S[lesson],{title:$('nt').va
 function format(c,v){$('ed').focus();if(range){const s=getSelection();s.removeAllRanges();s.addRange(range)}document.execCommand(c,false,v);note()}
 document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&$('ed')?.contains(s.anchorNode))range=s.getRangeAt(0).cloneRange()});
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-x]'))e.preventDefault()});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b)format(b.dataset.x)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b)format(b.dataset.x,b.dataset.v)});
 document.addEventListener('input',e=>{if(['ed','nt','nr'].includes(e.target.id))note()});
 document.addEventListener('change',e=>{const c=e.target.dataset.s;if(c&&e.target.value)format(c,e.target.value)});
 document.addEventListener('paste',e=>{if(e.target.closest?.('#ed')){e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}});
